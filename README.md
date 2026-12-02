@@ -8,11 +8,11 @@
 
 LyricIsland 在屏幕顶部放一个居中的小黑胶囊，实时显示当前这句歌词；鼠标移上去展开成卡片，能看到封面、歌名、歌手、逐字歌词和播放控制。
 
-它只通过 Windows 系统媒体接口（SMTC）读取播放状态，不注入播放器、不抓屏、不修改任何系统设置。
+<p align="center">
+  <img src="docs/screenshot.png" alt="顶部胶囊显示当前歌词，和 Apple Music 里的高亮同步" width="880">
+</p>
 
-<!-- TODO 上传前补一张真实歌词的大截图，取消下面这行注释
-![界面](docs/screenshot.png)
--->
+它只通过 Windows 系统媒体接口（SMTC）读取播放状态，不注入播放器、不抓屏、不修改任何系统设置。
 
 ## 功能
 

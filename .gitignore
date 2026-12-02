@@ -1,0 +1,32 @@
+# 构建产物
+bin/
+obj/
+*.user
+.vs/
+
+# 装在工作区里的本地工具链（.NET SDK / NuGet 缓存）
+.dotnet/
+.dotnet-home/
+.nuget/
+.nuget-http/
+.tmp/
+
+# 发布/调试输出
+out/
+pkg/*.exe
+pkg/*.pdb
+pkg/*.dll
+pkg/*.json
+
+# 运行时产物
+*.log
+settings.json
+cache/
+
+# 开发探针
+probe/
+__pycache__/
+*.pyc
+
+# 本地开发资料（截图、计划、探针输出），不进仓库
+_local/

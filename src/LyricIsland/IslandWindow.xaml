@@ -1,0 +1,164 @@
+<Window x:Class="LyricIsland.IslandWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="LyricIsland"
+        Width="480" Height="160"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" Topmost="True" ShowInTaskbar="False"
+        SnapsToDevicePixels="True" UseLayoutRounding="True"
+        FontFamily="{StaticResource UiFont}"
+        TextOptions.TextRenderingMode="ClearType">
+
+  <Window.Resources>
+    <!-- 播放键：悬停变亮 + 手型 -->
+    <Style x:Key="PlayerButton" TargetType="TextBlock">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="TextAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="White" />
+      <Setter Property="Opacity" Value="0.85" />
+      <Style.Triggers>
+        <Trigger Property="IsMouseOver" Value="True">
+          <Setter Property="Opacity" Value="1" />
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+  </Window.Resources>
+
+  <!-- 固定尺寸透明窗口；只有 Pill 接收鼠标（分层窗口按像素 alpha 命中测试，其余区域点击穿透）。
+       Pill 里的两套内容都是固定尺寸、左上对齐：尺寸动画只改 Pill 外框，内容不会被反复重排，
+       所以既不会卡，也不会出现"半展开只显示一半"的状态。 -->
+  <Grid>
+    <Border x:Name="Pill"
+            Width="320" Height="40"
+            HorizontalAlignment="Center" VerticalAlignment="Top"
+            Margin="0,8,0,0"
+            CornerRadius="20"
+            Background="#F00B0B0F"
+            BorderBrush="#33FFFFFF" BorderThickness="1"
+            ClipToBounds="True"
+            Cursor="Hand">
+
+      <Border.ContextMenu>
+        <ContextMenu>
+          <MenuItem x:Name="ReloadItem" Header="重新获取歌词" />
+          <MenuItem x:Name="SettingsItem" Header="设置…" />
+          <Separator />
+          <MenuItem x:Name="QuitItem" Header="退出" />
+        </ContextMenu>
+      </Border.ContextMenu>
+
+      <Grid>
+
+        <!-- ===== 收起态：当前这句歌词 ===== -->
+        <Grid x:Name="Mini" HorizontalAlignment="Stretch" VerticalAlignment="Top" Height="40">
+          <Grid Margin="10,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="10" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 收起态封面是正圆；展开时按比例放大并淡出，交给展开态的圆角封面接手。
+                 封面用 Border 的 Background(ImageBrush) 画，CornerRadius 才会真的把图裁圆。 -->
+            <Border x:Name="ArtMiniHost" Grid.Column="0" Width="26" Height="26" CornerRadius="13"
+                    Background="#26FFFFFF" RenderTransformOrigin="0,0">
+              <Border.RenderTransform>
+                <ScaleTransform x:Name="ArtMiniScale" />
+              </Border.RenderTransform>
+            </Border>
+
+            <TextBlock x:Name="MiniLyric" Grid.Column="2" VerticalAlignment="Center"
+                       FontSize="13" FontWeight="SemiBold" Foreground="White"
+                       TextTrimming="CharacterEllipsis" Text="等待 Apple Music…" />
+
+            <StackPanel x:Name="Wave" Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center"
+                        Margin="8,0,4,0">
+              <Rectangle x:Name="Bar0" Width="2.5" Height="4" RadiusX="1.25" RadiusY="1.25" Fill="#CCFFFFFF" Margin="1,0" />
+              <Rectangle x:Name="Bar1" Width="2.5" Height="8" RadiusX="1.25" RadiusY="1.25" Fill="#CCFFFFFF" Margin="1,0" />
+              <Rectangle x:Name="Bar2" Width="2.5" Height="6" RadiusX="1.25" RadiusY="1.25" Fill="#CCFFFFFF" Margin="1,0" />
+              <Rectangle x:Name="Bar3" Width="2.5" Height="10" RadiusX="1.25" RadiusY="1.25" Fill="#CCFFFFFF" Margin="1,0" />
+            </StackPanel>
+          </Grid>
+        </Grid>
+
+        <!-- ===== 展开态：封面 + (歌名 | 歌词) + 歌手 + 控制/进度 ===== -->
+        <Grid x:Name="Full" Width="440" Height="104" HorizontalAlignment="Left" VerticalAlignment="Top"
+              Visibility="Collapsed">
+          <Grid Margin="14,8,14,6">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="64" />
+              <ColumnDefinition Width="12" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="*" />
+              <RowDefinition Height="18" />
+            </Grid.RowDefinitions>
+
+            <!-- 封面 -->
+            <!-- 封面：圆角方形；展开动画里从 0.42 倍放大到原尺寸，跟收起态的正圆衔接 -->
+            <Border x:Name="ArtFullHost" Grid.Row="0" Grid.Column="0" Width="64" Height="64" CornerRadius="14"
+                    Background="#26FFFFFF" VerticalAlignment="Top" RenderTransformOrigin="0,0">
+              <Border.RenderTransform>
+                <ScaleTransform x:Name="ArtFullScale" />
+              </Border.RenderTransform>
+            </Border>
+
+            <!-- 歌名 → 歌手 → 歌词，全在封面右侧竖排；高度不变 -->
+            <StackPanel Grid.Row="0" Grid.Column="2" VerticalAlignment="Top" Margin="0,1,0,0">
+              <TextBlock x:Name="TitleFull" FontSize="15" FontWeight="SemiBold" Foreground="White"
+                         TextTrimming="CharacterEllipsis" />
+              <TextBlock x:Name="ArtistFull" FontSize="11" Foreground="#99FFFFFF" Margin="0,2,0,0"
+                         TextTrimming="CharacterEllipsis" />
+
+              <!-- 逐字高亮：每个音节一个 TextBlock，按时间逐个点亮 -->
+              <WrapPanel x:Name="SyllableHost" Orientation="Horizontal" Margin="0,9,0,0" />
+            </StackPanel>
+
+            <!-- 底行：三个键在封面正下方（总宽=封面宽），右侧时间+进度 -->
+            <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center"
+                        HorizontalAlignment="Left">
+              <TextBlock x:Name="PrevBtn" Text="&#xE892;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                         FontSize="13" Width="21" Style="{StaticResource PlayerButton}" />
+              <TextBlock x:Name="PlayBtn" Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                         FontSize="15" Width="21" Style="{StaticResource PlayerButton}" />
+              <TextBlock x:Name="NextBtn" Text="&#xE893;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                         FontSize="13" Width="21" Style="{StaticResource PlayerButton}" />
+            </StackPanel>
+
+            <Grid Grid.Row="1" Grid.Column="2" VerticalAlignment="Center">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+
+              <TextBlock x:Name="TimeText" Grid.Column="0" FontSize="10.5" Foreground="#80FFFFFF"
+                         VerticalAlignment="Center" Margin="0,0,10,0" MinWidth="64" />
+
+              <!-- 只显示，不可拖动：Apple Music 不接受 SMTC 的 seek（返回 True 但不生效） -->
+              <Grid Grid.Column="1" Height="3" VerticalAlignment="Center">
+                <Border Background="#33FFFFFF" CornerRadius="1.5" />
+                <Border Background="White" CornerRadius="1.5" RenderTransformOrigin="0,0.5">
+                  <Border.RenderTransform>
+                    <ScaleTransform x:Name="ProgScale" ScaleX="0" />
+                  </Border.RenderTransform>
+                </Border>
+              </Grid>
+            </Grid>
+          </Grid>
+        </Grid>
+      </Grid>
+    </Border>
+
+    <!-- 悬停提示：直接一行字，没有气泡；横向对齐到鼠标指着的那个键 -->
+    <TextBlock x:Name="HoverHint" Visibility="Collapsed" IsHitTestVisible="False"
+               HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,122,0,0"
+               FontSize="11.5" Foreground="#F2FFFFFF">
+      <TextBlock.Effect>
+        <DropShadowEffect BlurRadius="8" ShadowDepth="0" Opacity="0.9" Color="#000000" />
+      </TextBlock.Effect>
+    </TextBlock>
+  </Grid>
+</Window>

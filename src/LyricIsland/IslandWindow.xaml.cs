@@ -853,17 +853,45 @@ public partial class IslandWindow : Window
             Pill.CornerRadius = new CornerRadius(r);
     }
 
+    /// <summary>
+    /// 歌词右边 4 根小波浪：同一条波按相位差错开，看起来是从左往右淌。
+    ///
+    /// 之前是 |sin(t)| 叠 |sin(1.32t)|：两个频率不成整数比会互相拍频（偶尔整排一起跳或一起停），
+    /// 而且 abs 在过零点有折角，到底部会"顿"一下。现在改成 1× + 0.35×2× 的整数倍谐波、
+    /// 去掉 abs，再用很慢的包络让整体幅度自然起伏。
+    /// </summary>
     void AnimateWave()
     {
         if (!_player.IsPlaying) return;
-        var t = Environment.TickCount64 / 1000.0 * 9;
+
+        var t = Environment.TickCount64 / 1000.0 * WaveSpeed;
         var bars = new[] { Bar0, Bar1, Bar2, Bar3 };
+        var norm = 1 + WaveHarmonic;
+
         for (var i = 0; i < bars.Length; i++)
         {
-            var v = Math.Abs(Math.Sin(t + i * 0.9)) * 8 + Math.Abs(Math.Sin(t * 1.7 + i)) * 6;
-            bars[i].Height = 4 + v;
+            var phase = t - i * WavePhaseStep;
+            var s = Math.Sin(phase) + WaveHarmonic * Math.Sin(phase * 2 + 0.6);
+            var v = (s + norm) / (2 * norm);                // 归一到 0..1
+            var env = 0.78 + 0.22 * Math.Sin(t * WaveBreath); // 约 6.6 秒一次的缓慢起伏
+            bars[i].Height = 4 + 14 * v * env;
         }
     }
+
+    /// <summary>波浪速度（弧度/秒，越大越快）。基准 5.6。</summary>
+    const double WaveSpeed = 5.6;
+
+    /// <summary>相邻两根条的相位差，决定波纹从左往右淌的快慢。</summary>
+    const double WavePhaseStep = 1.0;
+
+    /// <summary>
+    /// 二次谐波的权重。越大细节越"碎"（看着更活也更躁），0.35 在 5.6 的速度下偏吵，
+    /// 现在压到 0.2：整体节奏还是 5.6，但高频那层淡了。
+    /// </summary>
+    const double WaveHarmonic = 0.2;
+
+    /// <summary>整体幅度呼吸的频率（相对 t）。0.23 配 5.6 是 3.2 秒一次，偏快；0.17 约 6.6 秒一次。</summary>
+    const double WaveBreath = 0.17;
 
     static string Fmt(long ms)
     {

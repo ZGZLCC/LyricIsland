@@ -16,6 +16,12 @@ public partial class IslandWindow : Window
     const double FullW = 440, FullH = 104;
     const int CollapseDelayMs = 300;
 
+    /// <summary>开场大图标的边长（和 XAML 里 IntroIcon 的 Width/Height 一致）。</summary>
+    const double IntroIconSize = 88;
+
+    /// <summary>开场动画：大图标在屏幕正中停多久、滑到顶部用多久（毫秒）。</summary>
+    const int IntroHoldMs = 600, IntroMoveMs = 800;
+
     /// <summary>
     /// 内置歌词提前量（毫秒）。Apple 通过 SMTC 上报的播放位置本身滞后约 1 秒，
     /// 这是实测校准出的固定补偿（2026-12-02 再提前 150ms），直接烧进同步逻辑；
@@ -64,6 +70,10 @@ public partial class IslandWindow : Window
     long _lastFrameTick;
     bool _expanded;
     bool _closing;
+    bool _introStarted;   // 开场动画只演一次
+    bool _introDone;
+    long _introTick;      // 开场动画起点；0 = 还没开始
+    double _introFromY, _introToY;
     long _outsideSince;
     long _rawPos;
     long _nullLineTick;
@@ -72,6 +82,15 @@ public partial class IslandWindow : Window
     public IslandWindow()
     {
         InitializeComponent();
+
+        Pill.Opacity = 0;                        // 开场只有大图标，胶囊在动画里淡入
+        IntroIcon.Visibility = Visibility.Collapsed;
+
+        // 首屏是"等待 Apple Music…"：先按这句话量一次宽度，不能顶着 XAML 里的默认 320，
+        // 否则文字和右边波形之间会空一截。
+        UpdateMiniWidth(_fallbackText);
+        _w = _targetW = _miniW;
+        Pill.Width = _w;
 
         _hoverWatch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
         _hoverWatch.Tick += (_, _) => WatchHover();
@@ -273,15 +292,82 @@ public partial class IslandWindow : Window
     }
     void Reposition()
     {
-        var (waLeft, waTop, waWidth, _) = Native.WorkAreaDip(this);
+        var (waLeft, waTop, waWidth, waHeight) = Native.WorkAreaDip(this);
 
         // 窗口铺满整条工作区：收起态的胶囊要能完整显示一句长歌词，而窗口宽度就是它的上限。
         // 透明像素本来就不接收鼠标（分层窗口按 alpha 命中测试），铺宽不会挡住下面的窗口。
         Width = waWidth;
         Left = waLeft;
-        Top = waTop;
         _maxMiniW = Math.Max(160, waWidth - 48);
+
+        if (!_introStarted)
+        {
+            _introStarted = true;
+            StartIntro(waTop, waHeight);
+            return;
+        }
+
+        // 开场之后的每次重定位（DPI 变化）都直接落在顶部；动画途中被重定位就让终点跟着换
+        _introToY = waTop;
+        if (_introDone) Top = waTop;
     }
+
+    /// <summary>开场大图标（贴窗口顶边）竖直居中时，窗口该放的 Top。</summary>
+    static double IntroTop(double waTop, double waHeight) =>
+        waTop + Math.Max(0, (waHeight - IntroIconSize) / 2);
+
+    /// <summary>
+    /// 开场动画：一枚放大的 App 图标先在屏幕正中停一下，再滑向顶部，同时在移动途中缩小淡出、
+    /// 换成正常的胶囊——刚启动时顶部那一条太不起眼。
+    /// 只动 Window.Top、Pill.Opacity 和图标的缩放，不碰布局，所以不会和展开/尺寸动画打架。
+    /// 推进挂在已有的逐帧回调里（见 StepIntro），不用 WPF 时间轴：
+    /// BeginTime 的等待期内动画不生效，窗口会先停在顶部、再跳回中间。
+    /// </summary>
+    void StartIntro(double waTop, double waHeight)
+    {
+        _introFromY = IntroTop(waTop, waHeight);
+        _introToY = waTop;
+        Top = _introFromY;
+        Pill.Opacity = 0;
+        IntroIcon.Opacity = 1;
+        IntroIcon.Visibility = Visibility.Visible;
+        _introTick = Stopwatch.GetTimestamp();
+
+        // 工作区太矮（竖屏小窗）就别演了，省得一闪而过
+        if (_introFromY - waTop < 40) FinishIntro();
+    }
+
+    void StepIntro(long now)
+    {
+        if (_introDone) return;
+
+        var ms = (now - _introTick) / (double)Stopwatch.Frequency * 1000;
+        var p = Math.Clamp((ms - IntroHoldMs) / IntroMoveMs, 0, 1);
+
+        Top = _introFromY + (_introToY - _introFromY) * EaseInOutCubic(p);
+
+        // 移动的前 50%：图标缩到 30%、往上让 16px、淡出；30%~75% 之间胶囊淡入。
+        // 两段重叠着走，看起来就是"图标变成了胶囊"，不是硬切。
+        var k = EaseInOutCubic(Math.Clamp(p / 0.5, 0, 1));
+        IntroIconScale.ScaleX = IntroIconScale.ScaleY = 1 - 0.7 * k;
+        IntroIconShift.Y = -16 * k;
+        IntroIcon.Opacity = 1 - k;
+        Pill.Opacity = Math.Clamp((p - 0.3) / 0.45, 0, 1);
+
+        if (p >= 1) FinishIntro();
+    }
+
+    void FinishIntro()
+    {
+        _introDone = true;
+        Top = _introToY;
+        Pill.Opacity = 1;
+        IntroIcon.Opacity = 0;
+        IntroIcon.Visibility = Visibility.Collapsed;
+    }
+
+    static double EaseInOutCubic(double p) =>
+        p < 0.5 ? 4 * p * p * p : 1 - Math.Pow(-2 * p + 2, 3) / 2;
 
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
     {
@@ -611,6 +697,7 @@ public partial class IslandWindow : Window
         var dt = Math.Clamp((now - _lastFrameTick) / (double)Stopwatch.Frequency, 0, 0.1);
         _lastFrameTick = now;
 
+        StepIntro(now);
         StepSize(dt);
         SyncShape();
         AnimateWave();

@@ -13,13 +13,18 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Version>1.0.1</Version>
-    <AssemblyVersion>1.0.1.0</AssemblyVersion>
-    <FileVersion>1.0.1.0</FileVersion>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
     <Product>LyricIsland</Product>
     <Company>ZGZLCC</Company>
     <Copyright>Copyright © 2026 ZGZLCC</Copyright>
     <Description>Windows 屏幕顶部的歌词胶囊，为 Apple Music 用户而做</Description>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 开场动画用的大图标（XAML 里以 pack URI 引用，单文件发布也打进去） -->
+    <Resource Include="Assets\icon-256.png" />
+  </ItemGroup>
 
 </Project>

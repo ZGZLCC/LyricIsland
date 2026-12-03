@@ -152,6 +152,24 @@
       </Grid>
     </Border>
 
+    <!-- 开场：先是一枚放大的 App 图标，随窗口滑向顶部的过程缩小、淡出，换成胶囊（见 StepIntro）。
+         贴窗口顶边摆放，所以窗口在开场时按"图标居中"来定位；宽高要和 IslandWindow.IntroIconSize 一致。 -->
+    <Image x:Name="IntroIcon" Source="/Assets/icon-256.png"
+           Width="88" Height="88" Stretch="Uniform"
+           HorizontalAlignment="Center" VerticalAlignment="Top"
+           Visibility="Collapsed" IsHitTestVisible="False"
+           RenderTransformOrigin="0.5,0.5">
+      <Image.RenderTransform>
+        <TransformGroup>
+          <ScaleTransform x:Name="IntroIconScale" />
+          <TranslateTransform x:Name="IntroIconShift" />
+        </TransformGroup>
+      </Image.RenderTransform>
+      <Image.Effect>
+        <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.35" Color="#000000" />
+      </Image.Effect>
+    </Image>
+
     <!-- 悬停提示：直接一行字，没有气泡；横向对齐到鼠标指着的那个键 -->
     <TextBlock x:Name="HoverHint" Visibility="Collapsed" IsHitTestVisible="False"
                HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,122,0,0"
